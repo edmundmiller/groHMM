@@ -81,9 +81,9 @@ remaining time in that boundary rather than in the cache lookup itself.
 
 ## Pinned container for nf-core/nascent
 
-`container/Dockerfile` at `00f8273` was built with Wave into
-`quay.io/nf-core/grohmm-blood:c76bd236d36ca558`
-(`sha256:f650d94e5a7941e8c2f95188791ae412cbf123a1d1be1b26abf24cee366fe144`). The build runs the
+`container/Dockerfile` at `392bebf` was built with Wave into
+`quay.io/nf-core/grohmm-blood:59307a7f8df78ecd`
+(`sha256:85dbbd8da15437ceef95bebd306c16658a94f8d4a186fe04ad7f8065c984d4d2`), with `BLOOD_CPU=generic`. The build runs the
 Blood unit tests, rebuilds groHMM inside `community.wave.seqera.io/library/grohmm:833aa94cad4202ac`
 with its own conda compiler, and fails unless `validate/regression.R` gives byte-identical output
 before and after.
