@@ -78,3 +78,12 @@ Each `dGAMMA` hit is one exported Blood call, about 19 ns on an M-series Mac aga
 2 ns for an inline C table. Most of that is Blood's export guard: a trap-guard reset, `setjmp`,
 thread-local runtime entry and exit. Sampling a cached fit put about two-thirds of the
 remaining time in that boundary rather than in the cache lookup itself.
+
+## Pinned container for nf-core/nascent
+
+`container/Dockerfile` at `00f8273` was built with Wave into
+`quay.io/nf-core/grohmm-blood:c76bd236d36ca558`
+(`sha256:f650d94e5a7941e8c2f95188791ae412cbf123a1d1be1b26abf24cee366fe144`). The build runs the
+Blood unit tests, rebuilds groHMM inside `community.wave.seqera.io/library/grohmm:833aa94cad4202ac`
+with its own conda compiler, and fails unless `validate/regression.R` gives byte-identical output
+before and after.
