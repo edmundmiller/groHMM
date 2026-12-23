@@ -1,0 +1,75 @@
+/// Cache of `dgamma(value, shape, scale, log = TRUE)` results for groHMM's transcript HMM.
+///
+/// The caller owns the storage: `WORDS` u64 words, zero-filled. Each integer observation
+/// `1..=MAX_VALUE` has two slots of three words: shape bits, scale bits and log-density bits.
+/// A slot hits only when shape and scale match bit for bit, so a hit returns exactly what R's
+/// `dgamma` returned for those inputs. A zero shape word marks an empty slot, so `shape == +0.0`
+/// is never cached. Non-integer, out-of-range or NaN observations always miss.
+namespace gamma_cache
+
+/// Largest cached observation (read count + 1).
+pub const MAX_VALUE: u64 = 4096
+/// Words per slot: shape, scale, log density.
+pub const SLOT_WORDS: u64 = 3
+/// Slots per observation.
+pub const WAYS: u64 = 2
+/// Words of storage the caller provides (196,608 bytes).
+pub const WORDS: u64 = MAX_VALUE * WAYS * SLOT_WORDS
+
+/// The storage offset for `value`, or `.None` when `value` is not a cacheable observation.
+pub fn base(value: f64) -> Option<u64> {
+    // Comparisons with NaN are false, so NaN falls through to `.None`.
+    if !(value >= 1.0 && value <= MAX_VALUE.to_f64()) { return .None }
+    let n = value.to_u64()
+    if n.to_f64() != value { return .None }
+    .Some((n - 1) * WAYS * SLOT_WORDS)
+}
+
+/// Looks up a cached log density. Writes it to `out[0]` and returns `true` on a hit.
+pub fn get(cache: [u64], value: f64, shape: f64, scale: f64, mut out: [f64]) -> bool {
+    if cache.len() < WORDS || out.len() < 1 { return false }
+    let .Some(b) = base(value) else { return false }
+    let sh = std.f64.to_bits(shape)
+    let sc = std.f64.to_bits(scale)
+    if sh == 0 { return false }
+    for w in 0..WAYS {
+        let s = b + w * SLOT_WORDS
+        if cache[s] == sh && cache[s + 1] == sc {
+            out[0] = std.f64.from_bits(cache[s + 2])
+            return true
+        }
+    }
+    false
+}
+
+/// Stores a log density computed by the caller. The newest entry goes in way 0 and the
+/// previous way 0 entry moves to way 1, so the two alternating HMM states both stay cached.
+/// NaN densities (invalid parameters) are not stored, so R repeats its warning on every call.
+pub fn put(mut cache: [u64], value: f64, shape: f64, scale: f64, log_density: f64) {
+    if cache.len() < WORDS || log_density != log_density { return }
+    let .Some(b) = base(value) else { return }
+    let sh = std.f64.to_bits(shape)
+    if sh == 0 { return }
+    for i in 0..SLOT_WORDS { cache[b + SLOT_WORDS + i] = cache[b + i] }
+    cache[b] = sh
+    cache[b + 1] = std.f64.to_bits(scale)
+    cache[b + 2] = std.f64.to_bits(log_density)
+}
+
+/// C: `int grohmm_gamma_cache_get(const uint64_t *cache, size_t words, double value,
+/// double shape, double scale, double *out, size_t out_len)`. Returns 1 on a hit.
+@export("grohmm_gamma_cache_get")
+pub fn c_get(cache: [u64], value: f64, shape: f64, scale: f64, mut out: [f64]) -> i32 {
+    if get(cache, value, shape, scale, mut out) { 1 } else { 0 }
+}
+
+/// C: `void grohmm_gamma_cache_put(uint64_t *cache, size_t words, double value,
+/// double shape, double scale, double log_density)`.
+@export("grohmm_gamma_cache_put")
+pub fn c_put(mut cache: [u64], value: f64, shape: f64, scale: f64, log_density: f64) {
+    put(mut cache, value, shape, scale, log_density)
+}
+
+/// C: `size_t grohmm_gamma_cache_words(void)`. The storage size the caller must provide.
+@export("grohmm_gamma_cache_words")
+pub fn c_words() -> u64 { WORDS }

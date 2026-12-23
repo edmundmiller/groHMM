@@ -42,6 +42,10 @@
 
 #include "hmmHeader.h"
 
+#ifdef GROHMM_GAMMA_CACHE
+uint64_t grohmm_gamma_cache[GROHMM_GAMMA_CACHE_WORDS];
+#endif
+
 /*****************************************************************************
  *
  * Init functions for matrices.  R_alloc generally used ...

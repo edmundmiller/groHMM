@@ -1,0 +1,6 @@
+*.o
+*.so
+*.dll
+libgamma_cache.a
+gamma_cache.h
+gamma_cache.stamp

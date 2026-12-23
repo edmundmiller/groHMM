@@ -1,0 +1,7 @@
+/// Two-way cache of groHMM `dgamma` log densities, exported over the C ABI.
+Package {
+    name: "gamma_cache"
+    src: "."
+    caps: []
+    ffi: Ffi { symbols: ["grohmm_gamma_cache_*"] }
+}
