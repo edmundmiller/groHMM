@@ -36,6 +36,16 @@
 #include "UsefulValues.h"
 #include <R_ext/Applic.h>
 #include <R.h>
+#include <stdint.h>
+
+#ifdef GROHMM_GAMMA_CACHE
+// Two-way dgamma log-density cache implemented in Blood (blood/gamma_cache).
+// Storage is zero-initialised and process-wide; groHMM's C code is single-threaded and
+// mclapply workers are forked processes, so each worker gets its own copy.
+#include "gamma_cache.h"
+#define GROHMM_GAMMA_CACHE_WORDS 24576
+extern uint64_t grohmm_gamma_cache[GROHMM_GAMMA_CACHE_WORDS];
+#endif
 
 //  Generalized emission function.
 typedef double (**emiss_func)(double value, double* args, int nArgs);
@@ -380,7 +390,20 @@ static R_INLINE double GAMMA          (double value, double *args, int nArgs) {
     }
 static R_INLINE double dGAMMA       (double value, double *args, int nArgs) {
     if(isnan(value)!=0) return 0;
+#ifdef GROHMM_GAMMA_CACHE
+    // A hit returns the bits R's dgamma produced for this exact (value, shape, scale).
+    // Misses, fractional and out-of-range observations use the original calculation.
+    double cached;
+    if (grohmm_gamma_cache_get(grohmm_gamma_cache, GROHMM_GAMMA_CACHE_WORDS, value,
+            args[0], args[1], &cached, 1))
+        return cached;
+    double density = dgamma(value, args[0], args[1], TRUE);
+    grohmm_gamma_cache_put(grohmm_gamma_cache, GROHMM_GAMMA_CACHE_WORDS, value,
+        args[0], args[1], density);
+    return density;
+#else
     return dgamma(value, args[0], args[1], TRUE);
+#endif
     } // Included for legacy support of the transcript detection HMM in 
     // Hah et al. 2011.
 static R_INLINE double GAMMA_p1     (double value, double *args, int nArgs) {

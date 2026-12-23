@@ -38,6 +38,7 @@
 #include <Rmath.h>
 #include <Rinternals.h>
 #include <R_ext/Rdynload.h>
+#include "hmmHeader.h"
 
 // HMM algorithm entry points.
 SEXP Rviterbi(SEXP emi, /*SEXP seqLength,*/ SEXP nEmis, SEXP nstates, 
@@ -95,5 +96,10 @@ void R_init_groHMM(DllInfo *info) {
      };
 
     R_registerRoutines(info, NULL, callMethods, NULL, NULL);
+#ifdef GROHMM_GAMMA_CACHE
+    if (grohmm_gamma_cache_words() != GROHMM_GAMMA_CACHE_WORDS)
+        error("groHMM: Blood gamma cache expects %llu words, C provides %d",
+            (unsigned long long) grohmm_gamma_cache_words(), GROHMM_GAMMA_CACHE_WORDS);
+#endif
 }
 

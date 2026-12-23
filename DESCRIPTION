@@ -33,5 +33,7 @@ Description: A pipeline for the analysis of GRO-seq data.
 URL: https://github.com/Kraus-Lab/groHMM
 BugReports: https://github.com/Kraus-Lab/groHMM/issues
 License: GPL-3
+SystemRequirements: GNU make, Blood 0.0.19 (https://github.com/anomalyco/blood)
+    to build src/libgamma_cache.a, unless GAMMA_CACHE_PREBUILT points at a prebuilt one
 biocViews: Sequencing, Software
 LazyLoad: yes

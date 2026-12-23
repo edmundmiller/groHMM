@@ -1,0 +1,96 @@
+namespace gamma_cache
+
+fn fresh() -> Vec<u64> {
+    let v: Vec<u64> = Vec.with_capacity(WORDS)
+    for _ in 0..WORDS { v.push(0) }
+    v
+}
+
+fn lookup(cache: [u64], value: f64, shape: f64, scale: f64) -> Option<f64> {
+    let out: Vec<f64> = [0.0]
+    if get(cache, value, shape, scale, mut out) { .Some(out[0]) } else { .None }
+}
+
+test "an empty cache misses" {
+    let c = fresh()
+    assert lookup(c.view_of(), 5.0, 2.0, 3.0).is_none()
+}
+
+test "a repeated count hits with the stored bits" {
+    let c = fresh()
+    let d = std.f64.from_bits(0xc00921fb54442d18)
+    put(mut c, 7.0, 1.5, 0.25, d)
+    for _ in 0..3u64 {
+        let .Some(got) = lookup(c.view_of(), 7.0, 1.5, 0.25) else { assert false; return }
+        assert std.f64.to_bits(got) == std.f64.to_bits(d)
+    }
+    assert lookup(c.view_of(), 8.0, 1.5, 0.25).is_none()
+}
+
+test "changed shape or scale misses" {
+    let c = fresh()
+    put(mut c, 3.0, 2.0, 4.0, -1.0)
+    assert lookup(c.view_of(), 3.0, 2.0, 4.000000000000001).is_none()
+    assert lookup(c.view_of(), 3.0, std.f64.from_bits(std.f64.to_bits(2.0) + 1), 4.0).is_none()
+    assert lookup(c.view_of(), 3.0, 2.0, 4.0) == .Some(-1.0)
+}
+
+test "two states share an observation and a third evicts the oldest" {
+    let c = fresh()
+    put(mut c, 10.0, 1.0, 2.0, -1.0)
+    put(mut c, 10.0, 3.0, 4.0, -2.0)
+    assert lookup(c.view_of(), 10.0, 1.0, 2.0) == .Some(-1.0)
+    assert lookup(c.view_of(), 10.0, 3.0, 4.0) == .Some(-2.0)
+    put(mut c, 10.0, 5.0, 6.0, -3.0)
+    assert lookup(c.view_of(), 10.0, 1.0, 2.0).is_none()
+    assert lookup(c.view_of(), 10.0, 3.0, 4.0) == .Some(-2.0)
+    assert lookup(c.view_of(), 10.0, 5.0, 6.0) == .Some(-3.0)
+}
+
+test "observations 1 and 4096 are cached, their neighbours are not" {
+    let c = fresh()
+    for v in [0.0f64, 1.0, 4096.0, 4097.0] { put(mut c, v, 2.0, 2.0, -v) }
+    assert lookup(c.view_of(), 1.0, 2.0, 2.0) == .Some(-1.0)
+    assert lookup(c.view_of(), 4096.0, 2.0, 2.0) == .Some(-4096.0)
+    assert lookup(c.view_of(), 0.0, 2.0, 2.0).is_none()
+    assert lookup(c.view_of(), 4097.0, 2.0, 2.0).is_none()
+}
+
+test "fractional, NaN and infinite observations are never cached" {
+    let c = fresh()
+    let nan = std.f64.from_bits(0x7ff8000000000000)
+    let inf = std.f64.from_bits(0x7ff0000000000000)
+    for v in [2.5f64, nan, inf, -3.0] {
+        put(mut c, v, 2.0, 2.0, -9.0)
+        assert lookup(c.view_of(), v, 2.0, 2.0).is_none()
+    }
+    assert base(2.5).is_none()
+    assert base(3.0) == .Some(2 * WAYS * SLOT_WORDS)
+}
+
+test "zero shape bypasses the cache so zeroed storage is empty" {
+    let c = fresh()
+    put(mut c, 4.0, 0.0, 0.0, -5.0)
+    assert lookup(c.view_of(), 4.0, 0.0, 0.0).is_none()
+}
+
+test "NaN densities are not stored, -Inf densities are" {
+    let c = fresh()
+    put(mut c, 6.0, -1.0, 2.0, std.f64.from_bits(0x7ff8000000000000))
+    assert lookup(c.view_of(), 6.0, -1.0, 2.0).is_none()
+    let ninf = std.f64.from_bits(0xfff0000000000000)
+    put(mut c, 6.0, 2.0, 2.0, ninf)
+    let .Some(got) = lookup(c.view_of(), 6.0, 2.0, 2.0) else { assert false; return }
+    assert std.f64.to_bits(got) == std.f64.to_bits(ninf)
+}
+
+test "undersized storage is ignored" {
+    let small: Vec<u64> = [0, 0, 0]
+    put(mut small, 1.0, 2.0, 2.0, -1.0)
+    assert small[0] == 0
+    assert lookup(small.view_of(), 1.0, 2.0, 2.0).is_none()
+}
+
+test "storage is 192 KiB" {
+    assert WORDS * 8 == 192 * 1024
+}

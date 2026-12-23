@@ -1,0 +1,24 @@
+# Links the Blood dgamma cache (../blood/gamma_cache) into groHMM.
+# Either set GAMMA_CACHE_PREBUILT to a directory holding libgamma_cache.a and gamma_cache.h,
+# or put the Blood toolchain on PATH (or set BLOOD=/path/to/blood) to build them here.
+BLOOD ?= blood
+GAMMA_CACHE_DIR = ../blood/gamma_cache
+
+PKG_CPPFLAGS = -DGROHMM_GAMMA_CACHE -I.
+PKG_LIBS = libgamma_cache.a -lpthread -ldl -lm
+
+$(SHLIB): libgamma_cache.a
+$(OBJECTS): gamma_cache.stamp
+
+libgamma_cache.a gamma_cache.h: gamma_cache.stamp
+
+ifdef GAMMA_CACHE_PREBUILT
+gamma_cache.stamp:
+	cp "$(GAMMA_CACHE_PREBUILT)/libgamma_cache.a" "$(GAMMA_CACHE_PREBUILT)/gamma_cache.h" .
+	touch $@
+else
+gamma_cache.stamp: $(GAMMA_CACHE_DIR)/cache.blood $(GAMMA_CACHE_DIR)/package.blood
+	cd $(GAMMA_CACHE_DIR) && $(BLOOD) build . --emit staticlib --release \
+		--emit-header "$(CURDIR)/gamma_cache.h" -o "$(CURDIR)/libgamma_cache.a"
+	touch $@
+endif
