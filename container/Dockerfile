@@ -12,7 +12,8 @@ RUN apt-get update -qq \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
       clang-18 lld-18 libc6-dev curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
-ENV PATH=/usr/lib/llvm-18/bin:$PATH BLOOD_CC=clang-18 HOME=/root
+# BLOOD_CPU=generic: no AVX2 (Blood's x86 default), so the image runs on any x86-64 CPU.
+ENV PATH=/usr/lib/llvm-18/bin:$PATH BLOOD_CC=clang-18 BLOOD_CPU=generic HOME=/root
 RUN curl -fsSL --retry 5 -o /tmp/blood.tar.gz \
       https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-linux-x86_64.tar.gz \
  && echo "1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8  /tmp/blood.tar.gz" | sha256sum -c - \
