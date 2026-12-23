@@ -2,6 +2,9 @@
 # Either set GAMMA_CACHE_PREBUILT to a directory holding libgamma_cache.a and gamma_cache.h,
 # or put the Blood toolchain on PATH (or set BLOOD=/path/to/blood) to build them here.
 BLOOD ?= blood
+# Blood targets x86-64-v3 and Armv8.2 by default; build for any CPU R itself runs on.
+BLOOD_CPU ?= generic
+export BLOOD_CPU
 GAMMA_CACHE_DIR = ../blood/gamma_cache
 
 PKG_CPPFLAGS = -DGROHMM_GAMMA_CACHE -I.
