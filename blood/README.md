@@ -1,6 +1,6 @@
 # Blood dgamma cache for groHMM
 
-Based on bioc/groHMM `d83ee48` (1.39.0), whose `src/`, `R/` and `NAMESPACE` match 1.37.0.
+Based on bioc/groHMM `28ddd37` (1.44.0). Its HMM sources match 1.37.0, where the cache was validated.
 
 [nf-core/nascent#249](https://github.com/nf-core/nascent/issues/249): Baum–Welch training in
 `detectTranscripts()` spends most of its time in `dGAMMA`, which calls R's `dgamma` again and
@@ -29,13 +29,10 @@ into groHMM's shared library as a static archive.
 `src/Makevars` runs `blood build` for the static archive and header, so `R CMD INSTALL` needs
 the Blood toolchain on `PATH`, or `BLOOD=/path/to/blood`. Alternatively set
 `GAMMA_CACHE_PREBUILT` to a directory with `libgamma_cache.a` and `gamma_cache.h` built
-elsewhere; `container/Dockerfile` does this to pin a build for nf-core/nascent. Built and tested with Blood 0.0.19
-on macOS arm64. Blood's static archives also target Linux x86-64 and arm64, but this branch
-has not been built there yet.
+elsewhere (the 1.39.0 branch's `container/Dockerfile` does this to pin a build for
+nf-core/nascent). `BLOOD_CPU` defaults to `generic`, so the archive runs on any CPU R does.
+Built with Blood 0.0.19.
 
-groHMM 1.37.0 itself, with or without this change, does not compile against R 4.5 headers
-(`const int false` in `DecayAlgorithm.c`) or under clang's default C23 mode. Build with
-R <= 4.4 and `CFLAGS += -std=gnu17`.
 
 ## Tests
 
